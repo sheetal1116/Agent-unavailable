@@ -106,6 +106,7 @@
         console.log('[handleAvailabilityCheck] Response:', data);
         
         if (data && typeof data.available !== 'undefined') {
+            console.log('Availability Raw:', data.available, typeof data.available);
             updateButtonLabel(data.available); // directly use the boolean
         } else {
             console.warn('Availability response missing "available" property. Defaulting to false.');
@@ -120,6 +121,7 @@
 function updateButtonLabel(available) {
     const button = document.getElementById('chat-button');
     isChatAvailable = available === true;
+    console.log('isChatAvailable--> ', isChatAvailable);
     button.textContent = isChatAvailable ? 'Chat with Us' : 'Submit Ticket';
 }
 
