@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Salesforce Chat</title>
+    <style>
+        #chat-button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #0070d2;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        #chat-button:hover {
+            background-color: #005fb2;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="salesforce-chat-container">
+        <button id="chat-button">Loading...</button>
+    </div>
+
+    <script>
+    (function() {
+        // --- Configuration ---
+        const QUEUE_NAME = 'Live Agent Queue';
+        const ORG_ID = '00DgL000005gm3l';
+        const DEV_NAME = 'MyLiveChatDemoESD';
+        const SITES_URL = 'https://orgfarm-bed2990021-dev-ed.develop.my.salesforce-sites.com/dialogflow';
+        const SCRT_URL = 'https://orgfarm-bed2990021-dev-ed.develop.my.salesforce-scrt.com';
+
+        const ENDPOINTS = {
+            availability: `${SITES_URL}/services/apexrest/AgentAvailability/${encodeURIComponent(QUEUE_NAME)}`,
+            conversationId: `${SITES_URL}/services/apexrest/GenerateConversationId`,
+            accessToken: `${SCRT_URL}/iamessage/api/v2/authorization/unauthenticated/access-token`,
+            conversation: `${SCRT_URL}/iamessage/api/v2/conversation`
+        };
+
+        let isChatAvailable = false;
+
+        // --- API Helpers ---
+        async function fetchApi(url, options = {}) {
+            try {
+                const response = await fetch(url, options);
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`HTTP ${response.status}: ${errorText}`);
+                }
+                const contentType = response.headers.get('content-type');
+                return contentType && contentType.includes('application/json') 
+                    ? await response.json() 
+                    : await response.text();
+            } catch (err) {
+                console.error(`API call failed (${url}):`, err);
+                throw err;
+            }
+        }
+
+        async function getConversationId() {
+            const data = await fetchApi(ENDPOINTS.conversationId);
+            return data.conversationId;
+        }
+
+        async function getAccessToken() {
+            const body = {
+                orgId: ORG_ID,
+                esDeveloperName: DEV_NAME,
+                capabilitiesVersion: "1",
+                platform: "Web",
+                context: {
+                    appName: "customClientDemo",
+                    clientVersion: "1.0.0"
+                }
+            };
+            const data = await fetchApi(ENDPOINTS.accessToken, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            return data.accessToken;
+        }
+
+        async function createConversation(accessToken, conversationId) {
+            const body = {
+                conversationId: conversationId,
+                routingAttributes: { X_Conversation_ID: conversationId },
+                esDeveloperName: DEV_NAME
+            };
+            return await fetchApi(ENDPOINTS.conversation, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${accessToken}`
+                },
+                body: JSON.stringify(body)
+            });
+        }
+
+        // --- UI Logic ---
+        function updateButtonLabel(available) {
+            const button = document.getElementById('chat-button');
+            isChatAvailable = available;
+            button.textContent = available ? 'Chat with Us' : 'Submit Ticket';
+        }
+
+        async function handleAvailabilityCheck() {
+            try {
+                const data = await fetchApi(ENDPOINTS.availability);
+                updateButtonLabel(data.available);
+            } catch (err) {
+                console.warn('Falling back to ticket submission due to error.');
+                updateButtonLabel(false);
+            }
+        }
+
+        async function handleButtonClick() {
+            if (isChatAvailable) {
+                alert("Chat is available! You could launch a chat widget here.");
+                // You can replace this with actual chat logic if needed
+            } else {
+                try {
+                    const conversationId = await getConversationId();
+                    const accessToken = await getAccessToken();
+                    const result = await createConversation(accessToken, conversationId);
+                    alert('Your ticket has been submitted successfully. We will get back to you soon.');
+                    console.log('Conversation created:', result);
+                } catch (error) {
+                    console.error('Error submitting ticket:', error);
+                    alert('There was a problem submitting your ticket.');
+                }
+            }
+        }
+
+        // --- Init ---
+        function init() {
+            document.getElementById('chat-button').addEventListener('click', handleButtonClick);
+            handleAvailabilityCheck();
+        }
+
+        init();
+    })();
+    </script>
+</body>
+</html>
