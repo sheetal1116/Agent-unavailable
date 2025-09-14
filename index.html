@@ -105,6 +105,7 @@
             const button = document.getElementById('chat-button');
             isChatAvailable = available;
             button.textContent = available ? 'Chat with Us' : 'Submit Ticket';
+            console.log('--> ',button.textContent);
         }
 
         async function handleAvailabilityCheck() {
