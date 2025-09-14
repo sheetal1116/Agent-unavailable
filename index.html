@@ -100,23 +100,29 @@
             });
         }
 
-        // --- UI Logic ---
-        function updateButtonLabel(available) {
-            const button = document.getElementById('chat-button');
-            isChatAvailable = available;
-            button.textContent = available ? 'Chat with Us' : 'Submit Ticket';
-            console.log('--> ',button.textContent);
+       async function handleAvailabilityCheck() {
+    try {
+        const data = await fetchApi(ENDPOINTS.availability);
+        console.log('[handleAvailabilityCheck] Response:', data);
+        
+        if (data && typeof data.available !== 'undefined') {
+            updateButtonLabel(data.available); // directly use the boolean
+        } else {
+            console.warn('Availability response missing "available" property. Defaulting to false.');
+            updateButtonLabel(false);
         }
+    } catch (error) {
+        console.error('Error checking agent availability:', error);
+        updateButtonLabel(false);
+    }
+}
 
-        async function handleAvailabilityCheck() {
-            try {
-                const data = await fetchApi(ENDPOINTS.availability);
-                updateButtonLabel(data.available);
-            } catch (err) {
-                console.warn('Falling back to ticket submission due to error.');
-                updateButtonLabel(false);
-            }
-        }
+function updateButtonLabel(available) {
+    const button = document.getElementById('chat-button');
+    isChatAvailable = available === true;
+    button.textContent = isChatAvailable ? 'Chat with Us' : 'Submit Ticket';
+}
+
 
         async function handleButtonClick() {
             if (isChatAvailable) {
